@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feed - Commita</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{background:#0f172a;color:#e2e8f0;font-family:sans-serif;max-width:500px;margin:auto;padding:16px}
+textarea{width:100%;box-sizing:border-box;margin-bottom:8px;padding:10px}
+button{padding:10px 16px}
+.post{background:#1e293b;padding:12px;border-radius:8px;margin-top:12px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h1>Commita</h1>
+<textarea id="texto" rows="3" placeholder="O que você está codando?"></textarea>
+<button id="publicar">Publicar</button>
+<button id="sair">Sair</button>
+<p id="msg"></p>
+<div id="lista"></div>
+<script>
+const SUPABASE_URL = "https://ykiistyoeepweeqdrcrp.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ox9oIGhz4yPrKCUciLFspw_2_rPCAow";
+const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+let usuario;
+
+async function carregar() {
+  const { data, error } = await cliente.from("posts")
+    .select("texto, perfis!autor_id(nome_usuario)")
+    .order("criado_em", { ascending: false });
+  if (error) { $("msg").textContent = error.message; return; }
+  $("lista").replaceChildren(...data.map(p => {
+    const div = document.createElement("div");
+    div.className = "post";
+    div.textContent = "@" + p.perfis.nome_usuario + "\n" + p.texto;
+    return div;
+  }));
+}
+
+$("publicar").onclick = async () => {
+  const texto = $("texto").value.trim();
+  if (!texto) return;
+  const { error } = await cliente.from("posts").insert({ texto, autor_id: usuario.id });
+  if (error) { $("msg").textContent = error.message; return; }
+  $("texto").value = "";
+  carregar();
+};
+
+$("sair").onclick = async () => {
+  await cliente.auth.signOut();
+  location.href = "cadastro.html";
+};
+
+(async () => {
+  const { data } = await cliente.auth.getSession();
+  if (!data.session) { location.href = "cadastro.html"; return; }
+  usuario = data.session.user;
+  carregar();
+})();
+</script>
+</body>
+</html>
