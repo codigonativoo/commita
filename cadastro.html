@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entrar - Commita</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{background:#0f172a;color:#e2e8f0;font-family:system-ui,Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;margin:0;}
+.card{background:#1e293b;padding:32px;border-radius:12px;width:100%;max-width:360px;}
+h1{font-size:20px;margin:0 0 20px;color:#f1f5f9;}
+label{display:block;font-size:13px;margin:12px 0 4px;color:#cbd5e1;}
+input{width:100%;box-sizing:border-box;padding:10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f1f5f9;font-size:14px;}
+.btns{display:flex;gap:10px;margin-top:20px;}
+button{flex:1;padding:10px;border-radius:6px;border:none;font-size:14px;cursor:pointer;}
+#btnEntrar{background:#2563eb;color:#fff;}
+#btnCriar{background:#334155;color:#f1f5f9;}
+#msg{margin-top:14px;font-size:13px;min-height:18px;}
+.erro{color:#f87171;}
+.sucesso{color:#4ade80;}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>Entrar - Commita</h1>
+<label for="email">E-mail</label>
+<input type="email" id="email" required>
+<label for="senha">Senha (mínimo 8 caracteres)</label>
+<input type="password" id="senha" minlength="8" required>
+<label for="convite">Código de convite (apenas para criar conta)</label>
+<input type="text" id="convite">
+<div class="btns">
+<button id="btnCriar" type="button">Criar conta</button>
+<button id="btnEntrar" type="button">Entrar</button>
+</div>
+<p id="msg"></p>
+</div>
+
+<script>
+
+// ======================================================
+// CONST SUPABASE_URL = "COLE_AQUI_A_URL_DO_PROJETO";
+// CONST SUPABASE_KEY = "COLE_AQUI_A_CHAVE_PUBLICAVEL";
+const SUPABASE_URL = "https://ykiistyoeepweeqdrcrp.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ox9oIGhz4yPrKCUciLFspw_2_rPCAow";
+// ======================================================
+
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const msg = document.getElementById("msg");
+function mostrarErro(texto){ msg.textContent = texto; msg.className = "erro"; }
+function mostrarSucesso(texto){ msg.textContent = texto; msg.className = "sucesso"; }
+
+document.getElementById("btnCriar").addEventListener("click", async () => {
+  const email = document.getElementById("email").value.trim();
+  const senha = document.getElementById("senha").value;
+  const convite = document.getElementById("convite").value.trim();
+
+  if(!email || !senha){
+    mostrarErro("Preencha e-mail e senha.");
+    return;
+  }
+  if(senha.length < 8){
+    mostrarErro("A senha precisa ter no mínimo 8 caracteres.");
+    return;
+  }
+  if(!convite){
+    mostrarErro("Informe o código de convite para criar uma conta.");
+    return;
+  }
+
+  const { data, error } = await supabase.auth.signUp({
+    email: email,
+    password: senha,
+    options: {
+      data: { convite: convite }
+    }
+  });
+
+  if(error){
+    mostrarErro("Erro ao criar conta: " + error.message);
+    return;
+  }
+
+  mostrarSucesso("Confira seu e-mail para confirmar a conta.");
+});
+
+document.getElementById("btnEntrar").addEventListener("click", async () => {
+  const email = document.getElementById("email").value.trim();
+  const senha = document.getElementById("senha").value;
+
+  if(!email || !senha){
+    mostrarErro("Preencha e-mail e senha.");
+    return;
+  }
+  if(senha.length < 8){
+    mostrarErro("A senha precisa ter no mínimo 8 caracteres.");
+    return;
+  }
+
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email,
+    password: senha
+  });
+
+  if(error){
+    mostrarErro("Erro ao entrar: " + error.message);
+    return;
+  }
+
+  window.location.href = "feed.html";
+});
+</script>
+</body>
+</html>
