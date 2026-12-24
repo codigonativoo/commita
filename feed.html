@@ -2,61 +2,206 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Feed - Commita</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Início - Commita</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-body{background:#0f172a;color:#e2e8f0;font-family:sans-serif;max-width:500px;margin:auto;padding:16px}
-textarea{width:100%;box-sizing:border-box;margin-bottom:8px;padding:10px}
-button{padding:10px 16px}
-.post{background:#1e293b;padding:12px;border-radius:8px;margin-top:12px;white-space:pre-wrap}
+:root{--azul:#146ef5;--noite:#0f1a3c;--fundo:#f4f5fd;--linha:#e3e6f6;--suave:#66709a;--chip:#e9ebf8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--fundo);color:var(--noite);font:15px/1.45 Figtree,system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit;border:0}
+button{background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:28px}
+.logo b{width:42px;height:42px;background:var(--azul);color:#fff;border-radius:50% 50% 50% 4px;display:grid;place-items:center}
+.av{width:48px;height:48px;border-radius:50%;background:var(--azul);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+header{background:var(--noite);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 30px;display:flex;align-items:center;gap:16px}
+header .logo{margin-right:auto}
+.app{background:var(--fundo);border-radius:24px 24px 0 0;margin-top:-16px;padding:14px 12px 100px;display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.card{background:#fff;border:1px solid var(--linha);border-radius:18px;padding:14px;margin-bottom:12px}
+.stories{display:flex;gap:12px;overflow-x:auto;padding-bottom:12px}
+.story{flex:0 0 72px;text-align:center;font-size:12px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.story .av{width:70px;height:70px;margin:0 auto 6px;border:3px solid var(--azul);box-shadow:inset 0 0 0 3px #fff;font-size:22px}
+.story:first-child .av{background:var(--chip);color:var(--noite);border-color:var(--linha)}
+.linha{display:flex;gap:10px;align-items:center}
+textarea{width:100%;background:var(--chip);border-radius:24px;padding:13px 16px;resize:none}
+#codigo{margin-top:10px;border-radius:12px;background:var(--noite);color:#dce6ff;font-family:monospace}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.chips button{background:var(--chip);border-radius:99px;padding:9px;font-weight:600}
+.azul{width:100%;background:var(--azul);color:#fff;border-radius:99px;padding:12px;font-weight:600}
+.quem{flex:1;min-width:0}.quem small,.sub{display:block;color:var(--suave);font-size:13px}
+.post p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}
+pre{background:var(--noite);color:#dce6ff;border-radius:14px;padding:14px;margin-top:10px;overflow-x:auto}
+.banner{background:linear-gradient(100deg,var(--noite),var(--azul));color:#fff;border-radius:14px;padding:28px 18px;margin-top:10px}
+.acoes{display:flex;gap:28px;margin-top:12px}.acoes button:last-child{margin-left:auto}
+.esq,.dir,.busca{display:none}
+.item{width:100%;justify-content:flex-start;padding:13px 18px;border-radius:14px;font-weight:600;font-size:16px}
+.item.on{background:var(--azul);color:#fff}
+.baixo{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--linha);display:flex;justify-content:center;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+.baixo button{flex:1;max-width:160px;flex-direction:column;gap:2px;font-size:11px;font-weight:600}
+.baixo .on{color:var(--azul)}
+.baixo .mais svg{width:52px;height:52px;padding:12px;background:var(--azul);color:#fff;border-radius:50%}
+#aviso{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--noite);color:#fff;border-radius:12px;padding:10px 16px;width:max-content;max-width:90%}
+#aviso:empty{display:none}
+@media(min-width:1000px){
+header{display:none}
+.app{margin:0 auto;max-width:1400px;grid-template-columns:250px minmax(0,1fr) 300px;align-items:start;padding-top:20px}
+.esq,.dir{display:block}
+.busca{display:block;width:100%;background:var(--chip);border-radius:99px;padding:14px 20px;margin-bottom:16px}
+.esq .logo{margin-bottom:20px}
+.story{flex-basis:110px;background:var(--noite);color:#fff;border-radius:14px;padding:14px 6px 10px}
+}
 </style>
 </head>
 <body>
-<h1>Commita</h1>
-<textarea id="texto" rows="3" placeholder="O que você está codando?"></textarea>
-<button id="publicar">Publicar</button>
-<button id="sair">Sair</button>
-<p id="msg"></p>
-<div id="lista"></div>
+<header><div class="logo"><b>C</b>Commita</div><button data-i="search" aria-label="Buscar"></button><button data-i="bell" aria-label="Notificações"></button><button class="av eu sair" aria-label="Sair da conta"></button></header>
+<div class="app">
+  <nav class="esq">
+    <div class="logo"><b>C</b>Commita</div>
+    <button class="item on" data-i="home">Início</button>
+    <button class="item" data-i="search">Explorar</button>
+    <button class="item" data-i="bell">Notificações</button>
+    <button class="item" data-i="mail">Mensagens</button>
+    <button class="item" data-i="user">Perfil</button>
+    <button class="item sair" data-i="exit">Sair</button>
+    <div class="card" style="margin-top:20px;text-align:center"><div style="font-size:44px">🚀</div><strong>Bem-vindo ao Commita!</strong><span class="sub">Conecte-se, compartilhe e faça parte.</span></div>
+  </nav>
+  <main>
+    <input class="busca" id="busca" placeholder="Buscar no Commita..." aria-label="Buscar">
+    <div class="stories" id="stories"></div>
+    <div class="card">
+      <div class="linha"><span class="av eu"></span><textarea id="texto" rows="1" placeholder="O que você está codando?" aria-label="Texto do post"></textarea></div>
+      <textarea id="codigo" rows="4" placeholder="Cole seu código" aria-label="Código" hidden></textarea>
+      <div class="chips"><button>🖼️ Foto</button><button>📊 Enquete</button><button id="btCodigo">💻 Código</button></div>
+      <button class="azul" id="publicar" data-i="share">Publicar</button>
+    </div>
+    <div id="lista"></div>
+    <article class="card post"><div class="linha"><span class="av" style="background:var(--noite)">C</span><div class="quem"><strong>Commita Oficial</strong><small>Aviso fixo</small></div></div><p>Bem-vindo ao Commita! 🎉 Versão beta: pode haver erros.</p><div class="banner"><div class="logo"><b>C</b>Commita</div>Conecte-se. Compartilhe. Evolua.</div></article>
+  </main>
+  <aside class="dir">
+    <div class="card"><strong>Pessoas no Commita</strong><div id="pessoas"></div></div>
+    <div class="card"><strong>🔥 Assuntos do momento</strong><div id="assuntos"></div></div>
+  </aside>
+</div>
+<nav class="baixo"><button class="on" data-i="home">Início</button><button data-i="search">Explorar</button><button class="mais" data-i="plus" aria-label="Novo post"></button><button data-i="bell">Notificações</button><button data-i="user">Perfil</button></nav>
+<div id="aviso" role="status"></div>
 <script>
 const SUPABASE_URL = "https://ykiistyoeepweeqdrcrp.supabase.co";
 const SUPABASE_KEY = "sb_publishable_ox9oIGhz4yPrKCUciLFspw_2_rPCAow";
-const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const icones = {
+  home:"M3 11l9-8 9 8v10h-6v-6H9v6H3z", search:"M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5",
+  bell:"M6 17V10a6 6 0 0 1 12 0v7zM4 17h16M10 21h4", mail:"M3 5h18v14H3zM3 6l9 7 9-7",
+  user:"M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1-8 15-8 16 0", plus:"M12 5v14M5 12h14",
+  exit:"M10 4H4v16h6M14 8l4 4-4 4M8 12h10", heart:"M12 20C-5 9 6-1 12 7c6-8 17 2 0 13z",
+  chat:"M4 20l2-5a8 8 0 1 1 3 3z", share:"M3 11l18-8-8 18-2-8z", save:"M6 3h12v18l-6-5-6 5z"
+};
 const $ = id => document.getElementById(id);
+const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icones[n]}"/></svg>`;
+document.querySelectorAll("[data-i]").forEach(el => el.insertAdjacentHTML("afterbegin", svg(el.dataset.i)));
+
+function criar(tag, classe, texto = "") {
+  const el = document.createElement(tag);
+  el.className = classe;
+  el.textContent = texto;
+  return el;
+}
+const avisar = t => { $("aviso").textContent = t; setTimeout(() => $("aviso").textContent = "", 4000); };
+const avatar = nome => criar("span", "av", nome.slice(0, 2).toUpperCase());
+function tempo(data) {
+  const m = Math.max(0, Math.floor((Date.now() - new Date(data)) / 60000));
+  return m < 1 ? "agora" : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m/60)} h` : `há ${Math.floor(m/1440)} d`;
+}
+
+// botões que ainda não foram programados
+document.querySelectorAll("button:not(.sair):not(.on):not(.mais):not(#btCodigo):not(#publicar)")
+  .forEach(b => b.onclick = () => avisar("Em breve!"));
+$("btCodigo").onclick = () => $("codigo").hidden = !$("codigo").hidden;
+document.querySelector(".mais").onclick = () => { scrollTo(0, 0); $("texto").focus(); };
+$("busca").oninput = e => document.querySelectorAll("#lista .post").forEach(p =>
+  p.hidden = !p.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
+
+if (SUPABASE_URL.startsWith("COLE")) avisar("Falta colar a URL e a chave no feed.html");
+const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let usuario;
 
 async function carregar() {
   const { data, error } = await cliente.from("posts")
-    .select("texto, perfis!autor_id(nome_usuario)")
-    .order("criado_em", { ascending: false });
-  if (error) { $("msg").textContent = error.message; return; }
+    .select("texto, codigo, criado_em, perfis!autor_id(nome_usuario)")
+    .order("criado_em", { ascending: false }).limit(50);
+  if (error) return avisar(error.message);
+  const contagem = {};
   $("lista").replaceChildren(...data.map(p => {
-    const div = document.createElement("div");
-    div.className = "post";
-    div.textContent = "@" + p.perfis.nome_usuario + "\n" + p.texto;
-    return div;
+    const nome = p.perfis.nome_usuario;
+    (p.texto || "").match(/#[\p{L}\d_]+/gu)?.forEach(t => contagem[t] = (contagem[t] || 0) + 1);
+    const post = criar("article", "card post"), topo = criar("div", "linha"), quem = criar("div", "quem");
+    quem.append(criar("strong", "", nome), criar("small", "", tempo(p.criado_em) + " · Público"));
+    topo.append(avatar(nome), quem);
+    post.append(topo);
+    if (p.texto) post.append(criar("p", "", p.texto));
+    if (p.codigo) post.append(criar("pre", "", p.codigo));
+    const acoes = criar("div", "acoes");
+    ["heart", "chat", "share", "save"].forEach(n => {
+      const b = criar("button", "");
+      b.innerHTML = svg(n);
+      b.ariaLabel = n;
+      b.onclick = () => avisar("Em breve!");
+      acoes.append(b);
+    });
+    post.append(acoes);
+    return post;
+  }));
+  const top = Object.entries(contagem).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  $("assuntos").replaceChildren(...(top.length ? top.map(([t, n]) => criar("p", "", `${t} (${n})`))
+    : [criar("p", "sub", "Use #hashtags nos posts.")]));
+}
+
+async function carregarPessoas(meu) {
+  const { data } = await cliente.from("perfis").select("id, nome_usuario").limit(8);
+  const eu = (data || []).find(p => p.id === meu);
+  document.querySelectorAll(".eu").forEach(el => el.textContent = (eu?.nome_usuario || "eu").slice(0, 2).toUpperCase());
+  const outros = (data || []).filter(p => p.id !== meu);
+  $("stories").replaceChildren(...[{ nome_usuario: "Criar story" }, ...outros].map((p, i) => {
+    const s = criar("button", "story"), bola = avatar(p.nome_usuario);
+    if (!i) bola.textContent = "+";
+    const caixa = criar("div", "");
+    caixa.style.width = "100%";
+    caixa.append(bola, criar("div", "", p.nome_usuario.split("_")[0]));
+    s.append(caixa);
+    s.onclick = () => avisar("Stories em breve!");
+    return s;
+  }));
+  $("pessoas").replaceChildren(...outros.slice(0, 3).map(p => {
+    const l = criar("div", "linha");
+    l.style.marginTop = "10px";
+    l.append(avatar(p.nome_usuario), criar("strong", "quem", p.nome_usuario));
+    return l;
   }));
 }
 
 $("publicar").onclick = async () => {
   const texto = $("texto").value.trim();
-  if (!texto) return;
-  const { error } = await cliente.from("posts").insert({ texto, autor_id: usuario.id });
-  if (error) { $("msg").textContent = error.message; return; }
-  $("texto").value = "";
+  const codigo = $("codigo").hidden ? "" : $("codigo").value.trim();
+  if (!texto && !codigo) return avisar("Escreva alguma coisa primeiro.");
+  $("publicar").disabled = true;
+  const { error } = await cliente.from("posts").insert({ texto, codigo: codigo || null, autor_id: usuario.id });
+  $("publicar").disabled = false;
+  if (error) return avisar(error.message);
+  $("texto").value = $("codigo").value = "";
   carregar();
 };
 
-$("sair").onclick = async () => {
+document.querySelectorAll(".sair").forEach(b => b.onclick = async () => {
   await cliente.auth.signOut();
   location.href = "cadastro.html";
-};
+});
 
 (async () => {
   const { data } = await cliente.auth.getSession();
-  if (!data.session) { location.href = "cadastro.html"; return; }
+  if (!data.session) return location.href = "cadastro.html";
   usuario = data.session.user;
+  carregarPessoas(usuario.id);
   carregar();
 })();
 </script>
