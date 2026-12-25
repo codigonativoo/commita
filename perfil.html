@@ -60,6 +60,7 @@ body{padding:0 0 30px 220px}
   <p class="card" id="msg" role="status" hidden></p>
   <div class="linha card"><button id="abaPosts" class="on">Publicações</button><button id="abaCurtidas">Curtidas</button></div>
   <div id="lista"></div>
+  <div class="card" id="bloqueados" hidden></div>
 </main>
 <script>
 const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -151,6 +152,24 @@ $("sair").onclick = async e => {
   location.href = "cadastro.html";
 };
 
+async function bloqueados() {
+  const { data } = await cliente.from("bloqueios").select("alvo").eq("quem", meu);
+  const ids = (data || []).map(b => b.alvo);
+  if (!ids.length) return $("bloqueados").hidden = true;
+  const r = await cliente.from("perfis").select("id, nome_usuario").in("id", ids);
+  $("bloqueados").replaceChildren(criar("strong", "Pessoas bloqueadas"), ...(r.data || []).map(p => {
+    const b = criar("button", "Desbloquear @" + p.nome_usuario);
+    b.style.cssText = "display:block;margin-top:8px";
+    b.onclick = async () => {
+      const { error } = await cliente.from("bloqueios").delete().eq("quem", meu).eq("alvo", p.id);
+      if (error) return avisar(error.message);
+      bloqueados();
+    };
+    return b;
+  }));
+  $("bloqueados").hidden = false;
+}
+
 (async () => {
   const { data } = await cliente.auth.getSession();
   if (!data.session) return location.href = "cadastro.html";
@@ -164,6 +183,7 @@ $("sair").onclick = async e => {
   $("editar").hidden = eu !== meu;
   await carregarPerfil();
   aba(false);
+  if (eu === meu) bloqueados();
 })();
 </script>
 </body>
