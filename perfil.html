@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meu Perfil - Commita</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+:root{--azul:#146ef5;--noite:#0f1a3c;--linha:#e3e6f6;--suave:#66709a;--chip:#e9ebf8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#f4f5fd;color:var(--noite);font:15px/1.45 system-ui,sans-serif;padding-bottom:80px}
+a{color:var(--azul);text-decoration:none;font-weight:600}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;border-radius:99px;padding:10px 16px;background:var(--chip);font-weight:600;cursor:pointer}
+.azul,.on{background:var(--azul);color:#fff}
+.menu{background:var(--noite);position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;padding:12px;z-index:2}
+.menu a{color:#fff}.menu .on{padding:4px 14px;border-radius:10px}
+.logo{display:none}
+main{max-width:860px;margin:auto}
+.capa{height:150px;background:linear-gradient(120deg,var(--noite) 30%,var(--azul) 55%,var(--noite) 60%,var(--azul))}
+.card{background:#fff;border:1px solid var(--linha);border-radius:18px;padding:16px;margin:0 12px 12px}
+.foto{width:110px;height:110px;border-radius:50%;border:5px solid #fff;background:var(--azul);color:#fff;display:grid;place-items:center;font-size:36px;font-weight:800;margin-top:-71px}
+h1{font-size:24px;margin-top:8px}
+.suave{color:var(--suave)}
+.linha{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:12px}
+#bio,.post p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}
+pre{background:var(--noite);color:#dce6ff;padding:12px;border-radius:12px;margin-top:8px;overflow-x:auto}
+input,textarea{width:100%;border:1px solid var(--linha);border-radius:10px;padding:10px;margin-top:4px}
+label{display:block;margin-top:10px;font-size:13px}
+@media(min-width:900px){
+body{padding:0 0 30px 220px}
+.menu{top:0;right:auto;width:220px;flex-direction:column;justify-content:flex-start;gap:14px;padding:24px}
+.logo{display:block;color:#fff;font-size:26px;font-weight:800;margin-bottom:14px}
+.capa{border-radius:0 0 18px 18px}
+}
+</style>
+</head>
+<body>
+<nav class="menu"><span class="logo">Commita</span><a href="feed.html">Início</a><a class="on" href="perfil.html">Perfil</a><a href="#" id="sair">Sair</a></nav>
+<main>
+  <div class="capa"></div>
+  <section class="card">
+    <div class="foto" id="foto"></div>
+    <h1 id="nome"></h1><div class="suave" id="usuario"></div>
+    <p id="bio"></p>
+    <div class="linha" id="links"></div>
+    <div class="linha"><span><strong id="total">0</strong> Publicações</span><span><strong id="curtidas">0</strong> Curtidas recebidas</span></div>
+    <div class="linha"><button id="editar">✏️ Editar Perfil</button><button id="copiar">Compartilhar</button></div>
+  </section>
+  <form class="card" id="form" hidden>
+    <label>Nome<input name="nome" maxlength="50"></label>
+    <label>Nome de usuário<input name="nome_usuario" required pattern="[A-Za-z0-9_]{3,30}" title="3 a 30 letras, números ou _"></label>
+    <label>Bio<textarea name="bio" rows="3" maxlength="200"></textarea></label>
+    <label>GitHub<input name="github" placeholder="https://github.com/seunome"></label>
+    <label>LinkedIn<input name="linkedin" placeholder="https://linkedin.com/in/seunome"></label>
+    <label>Instagram<input name="instagram" placeholder="https://instagram.com/seunome"></label>
+    <div class="linha"><button class="azul">Salvar</button></div>
+  </form>
+  <p class="card" id="msg" role="status" hidden></p>
+  <div class="linha card"><button id="abaPosts" class="on">Publicações</button><button id="abaCurtidas">Curtidas</button></div>
+  <div id="lista"></div>
+</main>
+<script>
+const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const redes = { github: "GitHub", linkedin: "LinkedIn", instagram: "Instagram" };
+const campos = "texto, codigo, criado_em, perfis!posts_autor_id_fkey(nome_usuario)";
+let eu, perfil;
+
+function criar(tag, texto, classe = "") {
+  const el = document.createElement(tag);
+  el.textContent = texto;
+  el.className = classe;
+  return el;
+}
+function avisar(t) { $("msg").textContent = t; $("msg").hidden = !t; }
+
+async function carregarPerfil() {
+  const { data, error } = await cliente.from("perfis").select("*").eq("id", eu).single();
+  if (error) return avisar(error.message);
+  perfil = data;
+  const nome = data.nome || data.nome_usuario;
+  $("nome").textContent = nome;
+  $("foto").textContent = nome.slice(0, 2).toUpperCase();
+  $("usuario").textContent = "@" + data.nome_usuario;
+  $("bio").textContent = data.bio || "Conte um pouco sobre você.";
+  $("links").replaceChildren(...Object.keys(redes).filter(r => data[r]).map(r => {
+    const a = criar("a", redes[r]);
+    a.href = data[r];
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    return a;
+  }));
+}
+
+function mostrar(posts) {
+  $("lista").replaceChildren(...(posts.length ? posts.map(p => {
+    const el = criar("article", "", "card post");
+    el.append(criar("strong", "@" + p.perfis.nome_usuario),
+      criar("small", " · " + new Date(p.criado_em).toLocaleDateString("pt-BR"), "suave"));
+    if (p.texto) el.append(criar("p", p.texto));
+    if (p.codigo) el.append(criar("pre", p.codigo));
+    return el;
+  }) : [criar("p", "Nada por aqui ainda.", "card suave")]));
+}
+
+async function aba(curtidas) {
+  $("abaCurtidas").className = curtidas ? "on" : "";
+  $("abaPosts").className = curtidas ? "" : "on";
+  if (curtidas) {
+    const { data, error } = await cliente.from("curtidas").select(`posts(${campos})`)
+      .eq("autor_id", eu).order("criado_em", { ascending: false });
+    return error ? avisar(error.message) : mostrar(data.map(c => c.posts));
+  }
+  const { data, error } = await cliente.from("posts").select(campos + ", curtidas(autor_id)")
+    .eq("autor_id", eu).order("criado_em", { ascending: false });
+  if (error) return avisar(error.message);
+  $("total").textContent = data.length;
+  $("curtidas").textContent = data.reduce((s, p) => s + p.curtidas.length, 0);
+  mostrar(data);
+}
+
+$("abaPosts").onclick = () => aba(false);
+$("abaCurtidas").onclick = () => aba(true);
+$("editar").onclick = () => {
+  const f = $("form");
+  f.hidden = !f.hidden;
+  ["nome", "nome_usuario", "bio", ...Object.keys(redes)].forEach(c => f.elements[c].value = perfil[c] || "");
+};
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const dados = Object.fromEntries(new FormData($("form")));
+  for (const c in dados) dados[c] = dados[c].trim() || null;
+  for (const r in redes) if (dados[r] && !dados[r].startsWith("https://")) dados[r] = "https://" + dados[r];
+  const { error } = await cliente.from("perfis").update(dados).eq("id", eu);
+  if (error) return avisar(error.code === "23505" ? "Esse nome de usuário já existe." :
+    error.code === "23514" ? "Confira o endereço dos links." : error.message);
+  avisar("Perfil salvo!");
+  $("form").hidden = true;
+  await carregarPerfil();
+  aba(false);
+};
+$("copiar").onclick = async () => {
+  await navigator.clipboard.writeText(location.href);
+  avisar("Link copiado!");
+};
+$("sair").onclick = async e => {
+  e.preventDefault();
+  await cliente.auth.signOut();
+  location.href = "cadastro.html";
+};
+
+(async () => {
+  const { data } = await cliente.auth.getSession();
+  if (!data.session) return location.href = "cadastro.html";
+  eu = data.session.user.id;
+  await carregarPerfil();
+  aba(false);
+})();
+</script>
+</body>
+</html>
