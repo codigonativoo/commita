@@ -61,13 +61,13 @@ async function carregar() {
   encher("denuncias", d.data.map(x => cartao(
     `Motivo: ${x.motivo}\nAutor: ${nomes[x.posts?.autor_id]}\n\n${x.posts?.texto || ""}\n${x.posts?.codigo || ""}`,
     [["Apagar post", () => cliente.from("posts").delete().eq("id", x.post_id)],
-     ["Arquivar", () => cliente.from("denuncias").delete().eq("id", x.id)]])));
+     ["Tirar denúncia", () => cliente.from("denuncias").delete().eq("id", x.id)]])));
 
   encher("contas", m.data.map(x => {
     const estado = x.banido ? "Banida" : x.bloqueado ? "Bloqueada" :
       new Date(x.pausado_ate) > new Date() ? "Em pausa" : "Ativa";
-    const botoes = !x.banido && estado !== "Ativa" ? [["Liberar conta", () =>
-      cliente.from("moderacao").update({ bloqueado: false, pausado_ate: null }).eq("autor_id", x.autor_id)]] : [];
+    const botoes = !x.banido ? [["Tirar punição", () =>
+      cliente.from("moderacao").update({ strikes: 0, bloqueado: false, pausado_ate: null }).eq("autor_id", x.autor_id)]] : [];
     return cartao(`${nomes[x.autor_id]}: ${estado} (${x.strikes} avisos)`, botoes);
   }));
 
