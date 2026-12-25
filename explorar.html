@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explorar - Commita</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#f4f5fd;color:#0f1a3c;font:15px/1.45 system-ui,sans-serif;padding-bottom:70px}
+a{color:#146ef5;text-decoration:none;font-weight:600}
+nav{background:#0f1a3c;position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;padding:14px}
+nav a{color:#fff}nav .on{color:#6fb0ff}
+main{max-width:900px;margin:auto;padding:16px}
+input{width:100%;border:0;background:#e9ebf8;border-radius:99px;padding:13px 18px;font:inherit;margin:12px 0}
+button{border:0;border-radius:99px;padding:9px 16px;background:#e9ebf8;font:inherit;font-weight:600;color:inherit;cursor:pointer;margin:0 6px 12px 0}
+button.on{background:#146ef5;color:#fff}
+#lista{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+article{background:#fff;border:1px solid #e3e6f6;border-radius:18px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+pre{background:#0f1a3c;color:#dce6ff;border-radius:12px;padding:10px;margin-top:8px;overflow-x:auto}
+@media(min-width:900px){
+body{padding:0 0 0 220px}
+nav{top:0;right:auto;width:220px;flex-direction:column;justify-content:flex-start;gap:16px;padding:28px}
+}
+</style>
+</head>
+<body>
+<nav><a href="feed.html">Início</a><a class="on" href="explorar.html">Explorar</a><a href="perfil.html">Perfil</a></nav>
+<main>
+  <h1>Explorar</h1>
+  <input id="busca" placeholder="Buscar posts, pessoas ou #hashtags" aria-label="Buscar">
+  <button data-aba="alta" class="on">Em alta</button><button data-aba="novos">Mais recentes</button><button data-aba="pessoas">Pessoas</button>
+  <p id="msg" role="status"></p>
+  <div id="lista"></div>
+</main>
+<script>
+const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+let posts = [], pessoas = [], aba = "alta";
+
+function criar(tag, texto) {
+  const el = document.createElement(tag);
+  el.textContent = texto;
+  return el;
+}
+function linkPerfil(nome) {
+  const a = criar("a", "@" + nome);
+  a.href = "perfil.html?u=" + encodeURIComponent(nome);
+  return a;
+}
+function mostrar() {
+  const q = $("busca").value.trim().toLowerCase();
+  let itens;
+  if (aba === "pessoas") {
+    itens = pessoas.filter(p => (p.nome_usuario + " " + (p.nome || "")).toLowerCase().includes(q)).map(p => {
+      const el = criar("article", "");
+      el.append(criar("strong", p.nome || p.nome_usuario), "\n", linkPerfil(p.nome_usuario), "\n" + (p.bio || ""));
+      return el;
+    });
+  } else {
+    const lista = posts.filter(p => ((p.texto || "") + " " + p.perfis.nome_usuario).toLowerCase().includes(q));
+    if (aba === "alta") lista.sort((a, b) => b.curtidas.length - a.curtidas.length);
+    itens = lista.map(p => {
+      const el = criar("article", "");
+      el.append(linkPerfil(p.perfis.nome_usuario), "\n" + (p.texto || ""));
+      if (p.codigo) el.append(criar("pre", p.codigo));
+      el.append("\n" + p.curtidas.length + " curtidas");
+      return el;
+    });
+  }
+  $("lista").replaceChildren(...(itens.length ? itens : [criar("p", "Nada encontrado.")]));
+}
+
+$("busca").oninput = mostrar;
+document.querySelectorAll("[data-aba]").forEach(b => b.onclick = () => {
+  aba = b.dataset.aba;
+  document.querySelectorAll("[data-aba]").forEach(x => x.className = x === b ? "on" : "");
+  mostrar();
+});
+
+(async () => {
+  const { data } = await cliente.auth.getSession();
+  if (!data.session) return location.href = "cadastro.html";
+  const [a, b] = await Promise.all([
+    cliente.from("posts").select("texto, codigo, criado_em, perfis!posts_autor_id_fkey(nome_usuario), curtidas(autor_id)")
+      .order("criado_em", { ascending: false }).limit(100),
+    cliente.from("perfis").select("nome, nome_usuario, bio").limit(100)
+  ]);
+  if (a.error || b.error) return $("msg").textContent = (a.error || b.error).message;
+  posts = a.data;
+  pessoas = b.data;
+  mostrar();
+})();
+</script>
+</body>
+</html>
