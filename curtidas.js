@@ -77,3 +77,5 @@ carregar = async function () {
 };
 
 carregar();
+document.querySelectorAll('[data-i="user"]')
+  .forEach(b => b.onclick = () => location.href = "perfil.html");
