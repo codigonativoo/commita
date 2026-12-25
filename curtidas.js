@@ -67,6 +67,7 @@ carregar = async function () {
       caixa.hidden ? abertos.delete(p.id) : abertos.add(p.id);
     };
     post.append(caixa);
+    post.append(menuPost(p.id, eu));
     return post;
   }));
 
@@ -79,3 +80,29 @@ carregar = async function () {
 carregar();
 document.querySelectorAll('[data-i="user"]')
   .forEach(b => b.onclick = () => location.href = "perfil.html");
+function menuPost(id, eu) {
+  const b = criar("button", "", "⋯ Apagar / Denunciar");
+  b.onclick = async () => {
+    const { data } = await cliente.from("posts").select("autor_id").eq("id", id).single();
+    if (data?.autor_id === eu) {
+      if (!confirm("Apagar este post?")) return;
+      const { error } = await cliente.from("posts").delete().eq("id", id);
+      if (error) return avisar(error.message);
+      return carregar();
+    }
+    const motivo = prompt("Por que você quer denunciar?");
+    if (!motivo) return;
+    const { error } = await cliente.from("denuncias").insert({ post_id: id, motivo });
+    avisar(error ? error.message : "Denúncia enviada.");
+  };
+  return b;
+}
+
+const ajuda = criar("button", "azul", "💡 Ajude-nos a melhorar o Commita");
+ajuda.onclick = async () => {
+  const texto = prompt("O que podemos melhorar?");
+  if (!texto) return;
+  const { error } = await cliente.from("sugestoes").insert({ texto });
+  avisar(error ? error.message : "Obrigado pela sugestão!");
+};
+document.querySelector("main").prepend(ajuda);
