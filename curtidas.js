@@ -150,3 +150,5 @@ ajuda.onclick = async () => {
 };
 document.querySelector("main").prepend(ajuda);
 carregar();
+document.querySelectorAll('[data-i="search"]')
+  .forEach(b => b.onclick = () => location.href = "explorar.html");
