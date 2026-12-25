@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mensagens - Commita</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+*{box-sizing:border-box}
+body{background:#f4f5fd;color:#0f1a3c;font:15px/1.45 system-ui,sans-serif;max-width:600px;margin:auto;padding:16px}
+a{color:#146ef5;text-decoration:none;font-weight:600}
+button,input{font:inherit;border:0;border-radius:99px;padding:11px 16px}
+button{cursor:pointer;background:#fff;color:inherit}
+.pessoa{display:flex;justify-content:space-between;width:100%;margin-bottom:8px;border-radius:14px}
+.n{background:#e5243b;color:#fff;border-radius:99px;padding:0 8px}
+#conversa{height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:10px 0}
+#conversa p{margin:0;background:#fff;padding:9px 14px;border-radius:16px;max-width:80%;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
+#conversa p.eu{background:#146ef5;color:#fff;align-self:flex-end}
+form{display:flex;gap:8px}input{flex:1;min-width:0}
+</style>
+</head>
+<body>
+<a href="feed.html">Início</a>
+<h1 id="titulo">Mensagens</h1>
+<div id="pessoas"></div>
+<section id="chat" hidden>
+  <a href="mensagens.html">Voltar às conversas</a>
+  <div id="conversa"></div>
+  <form id="form"><input id="texto" maxlength="2000" placeholder="Digite uma mensagem" autocomplete="off"><button style="background:#146ef5;color:#fff">Enviar</button></form>
+</section>
+<p id="msg" role="status"></p>
+<script>
+const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const nome = new URLSearchParams(location.search).get("u");
+let eu, outro;
+
+function balao(m) {
+  if ($("m" + m.id)) return;
+  const p = document.createElement("p");
+  p.id = "m" + m.id;
+  p.className = m.de === eu ? "eu" : "";
+  p.textContent = m.texto;
+  $("conversa").append(p);
+  $("conversa").scrollTop = $("conversa").scrollHeight;
+}
+const lidas = () => cliente.from("mensagens").update({ lida: true }).eq("para", eu).eq("de", outro).eq("lida", false);
+
+async function lista() {
+  const [p, m] = await Promise.all([
+    cliente.from("perfis").select("id, nome_usuario").neq("id", eu).limit(100),
+    cliente.from("mensagens").select("de").eq("para", eu).eq("lida", false)
+  ]);
+  if (p.error || m.error) return $("msg").textContent = (p.error || m.error).message;
+  const novas = {};
+  m.data.forEach(x => novas[x.de] = (novas[x.de] || 0) + 1);
+  p.data.sort((a, b) => (novas[b.id] || 0) - (novas[a.id] || 0));
+  $("pessoas").replaceChildren(...p.data.map(x => {
+    const b = document.createElement("button");
+    b.className = "pessoa";
+    b.textContent = "@" + x.nome_usuario;
+    if (novas[x.id]) {
+      const n = document.createElement("span");
+      n.className = "n";
+      n.textContent = novas[x.id];
+      b.append(n);
+    }
+    b.onclick = () => location.href = "mensagens.html?u=" + encodeURIComponent(x.nome_usuario);
+    return b;
+  }));
+}
+
+async function abrir() {
+  const r = await cliente.from("perfis").select("id").eq("nome_usuario", nome).maybeSingle();
+  if (!r.data) return $("msg").textContent = "Pessoa não encontrada.";
+  outro = r.data.id;
+  $("titulo").textContent = "@" + nome;
+  $("chat").hidden = false;
+  cliente.channel("conversa")
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensagens" }, ({ new: m }) => {
+      if (m.de === outro && m.para === eu) { balao(m); lidas().then(); }
+    }).subscribe();
+  const { data, error } = await cliente.from("mensagens").select("*")
+    .or(`and(de.eq.${eu},para.eq.${outro}),and(de.eq.${outro},para.eq.${eu})`)
+    .order("id", { ascending: false }).limit(100);
+  if (error) return $("msg").textContent = error.message;
+  data.reverse().forEach(balao);
+  await lidas();
+}
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const texto = $("texto").value.trim();
+  if (!texto) return;
+  const { data, error } = await cliente.from("mensagens").insert({ para: outro, texto }).select();
+  if (error) return $("msg").textContent = error.message;
+  $("msg").textContent = data.length ? "" : "Mensagem barrada pelo filtro.";
+  data.forEach(balao);
+  $("texto").value = "";
+};
+
+(async () => {
+  const { data } = await cliente.auth.getSession();
+  if (!data.session) return location.href = "cadastro.html";
+  eu = data.session.user.id;
+  nome ? abrir() : lista();
+})();
+</script>
+</body>
+</html>
