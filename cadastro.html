@@ -99,5 +99,15 @@ document.getElementById("btnEntrar").addEventListener("click", async () => {
 });
 </script>
 </div>
+<script>
+document.getElementById("btnCriar").insertAdjacentHTML("beforebegin",
+  '<label><input type="checkbox" id="aceito" style="width:auto"> Li e aceito os <a href="termos.html">termos e a privacidade</a></label>');
+document.addEventListener("click", e => {
+  if (e.target.id === "btnCriar" && !document.getElementById("aceito").checked) {
+    e.stopPropagation();
+    alert("Aceite os termos para criar a conta.");
+  }
+}, true);
+</script>
 </body>
 </html>
