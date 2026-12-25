@@ -37,7 +37,7 @@ body{padding:0 0 30px 220px}
 </style>
 </head>
 <body>
-<nav class="menu"><span class="logo">Commita</span><a href="feed.html">Início</a><a class="on" href="perfil.html">Perfil</a><a href="#" id="sair">Sair</a></nav>
+<nav class="menu"><span class="logo">Commita</span><a href="feed.html">Início</a><a href="explorar.html">Explorar</a><a href="notificacoes.html">Avisos</a><a class="on" href="perfil.html">Perfil</a><a href="#" id="sair">Sair</a></nav>
 <main>
   <div class="capa"></div>
   <section class="card">
@@ -45,8 +45,8 @@ body{padding:0 0 30px 220px}
     <h1 id="nome"></h1><div class="suave" id="usuario"></div>
     <p id="bio"></p>
     <div class="linha" id="links"></div>
-    <div class="linha"><span><strong id="total">0</strong> Publicações</span><span><strong id="curtidas">0</strong> Curtidas recebidas</span></div>
-    <div class="linha"><button id="editar">Editar Perfil</button><button id="copiar">Compartilhar</button></div>
+    <div class="linha"><span><strong id="total">0</strong> Publicações</span><span><strong id="curtidas">0</strong> Curtidas recebidas</span><span><strong id="seguidores">0</strong> Seguidores</span><span><strong id="seguindo">0</strong> Seguindo</span></div>
+    <div class="linha"><button id="editar">Editar Perfil</button><button id="seguir" class="azul" hidden></button><button id="copiar">Compartilhar</button></div>
   </section>
   <form class="card" id="form" hidden>
     <label>Nome<input name="nome" maxlength="50"></label>
@@ -152,6 +152,24 @@ $("sair").onclick = async e => {
   location.href = "cadastro.html";
 };
 
+async function seguidores() {
+  const t = () => cliente.from("seguidores").select("seguidor");
+  const [a, b] = await Promise.all([t().eq("seguido", eu), t().eq("seguidor", eu)]);
+  if (a.error || b.error) return;
+  $("seguidores").textContent = a.data.length;
+  $("seguindo").textContent = b.data.length;
+  if (eu === meu) return;
+  const segue = a.data.some(x => x.seguidor === meu);
+  $("seguir").hidden = false;
+  $("seguir").textContent = segue ? "Seguindo" : "Seguir";
+  $("seguir").onclick = async () => {
+    const q = cliente.from("seguidores");
+    const r = segue ? await q.delete().eq("seguidor", meu).eq("seguido", eu) : await q.insert({ seguido: eu });
+    if (r.error) return avisar(r.error.message);
+    seguidores();
+  };
+}
+
 async function bloqueados() {
   const { data } = await cliente.from("bloqueios").select("alvo").eq("quem", meu);
   const ids = (data || []).map(b => b.alvo);
@@ -184,6 +202,7 @@ async function bloqueados() {
   await carregarPerfil();
   aba(false);
   if (eu === meu) bloqueados();
+  seguidores();
 })();
 </script>
 </body>
