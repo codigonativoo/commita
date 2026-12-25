@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin - Commita</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+body{background:#f4f5fd;color:#0f1a3c;font:15px/1.45 system-ui,sans-serif;max-width:700px;margin:auto;padding:16px}
+article{background:#fff;border:1px solid #e3e6f6;border-radius:16px;padding:14px;margin-bottom:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+button{border:0;border-radius:99px;padding:9px 16px;background:#146ef5;color:#fff;margin:8px 8px 0 0;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>Painel do Commita</h1>
+<a href="feed.html">Voltar ao feed</a>
+<p id="msg" role="status">Carregando...</p>
+<main hidden>
+  <h2>Denúncias</h2><div id="denuncias"></div>
+  <h2>Contas com punição</h2><div id="contas"></div>
+  <h2>Sugestões</h2><div id="sugestoes"></div>
+</main>
+<script>
+const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+let nomes = {};
+
+function cartao(texto, botoes = []) {
+  const a = document.createElement("article");
+  a.textContent = texto;
+  const linha = document.createElement("div");
+  botoes.forEach(([rotulo, acao]) => {
+    const b = document.createElement("button");
+    b.textContent = rotulo;
+    b.onclick = async () => {
+      if (!confirm(rotulo + "?")) return;
+      const { error } = await acao();
+      $("msg").textContent = error ? error.message : "Feito.";
+      carregar();
+    };
+    linha.append(b);
+  });
+  a.append(linha);
+  return a;
+}
+const encher = (id, itens) => $(id).replaceChildren(...(itens.length ? itens : [cartao("Nada por aqui.")]));
+
+async function carregar() {
+  const [p, d, m, s] = await Promise.all([
+    cliente.from("perfis").select("id, nome_usuario"),
+    cliente.from("denuncias").select("id, motivo, post_id, posts(texto, codigo, autor_id)"),
+    cliente.from("moderacao").select("*"),
+    cliente.from("sugestoes").select("*").order("id", { ascending: false })
+  ]);
+  const erro = p.error || d.error || m.error || s.error;
+  if (erro) return $("msg").textContent = erro.message;
+  nomes = Object.fromEntries(p.data.map(x => [x.id, "@" + x.nome_usuario]));
+
+  encher("denuncias", d.data.map(x => cartao(
+    `Motivo: ${x.motivo}\nAutor: ${nomes[x.posts?.autor_id]}\n\n${x.posts?.texto || ""}\n${x.posts?.codigo || ""}`,
+    [["Apagar post", () => cliente.from("posts").delete().eq("id", x.post_id)],
+     ["Arquivar", () => cliente.from("denuncias").delete().eq("id", x.id)]])));
+
+  encher("contas", m.data.map(x => {
+    const estado = x.banido ? "Banida" : x.bloqueado ? "Bloqueada" :
+      new Date(x.pausado_ate) > new Date() ? "Em pausa" : "Ativa";
+    const botoes = !x.banido && estado !== "Ativa" ? [["Liberar conta", () =>
+      cliente.from("moderacao").update({ bloqueado: false, pausado_ate: null }).eq("autor_id", x.autor_id)]] : [];
+    return cartao(`${nomes[x.autor_id]}: ${estado} (${x.strikes} avisos)`, botoes);
+  }));
+
+  encher("sugestoes", s.data.map(x => cartao(`${nomes[x.autor_id]}: ${x.texto}`)));
+}
+
+(async () => {
+  const { data } = await cliente.auth.getSession();
+  if (!data.session) return location.href = "cadastro.html";
+  const admin = await cliente.from("admins").select("id").maybeSingle();
+  if (!admin.data) return $("msg").textContent = "Acesso restrito.";
+  $("msg").textContent = "";
+  document.querySelector("main").hidden = false;
+  carregar();
+})();
+</script>
+</body>
+</html>
