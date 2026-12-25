@@ -74,6 +74,8 @@ carregar = async function () {
     .order("id", { referencedTable: "comentarios" })
     .limit(50);
   if (error) return avisar(error.message);
+  const seg = await cliente.from("seguidores").select("seguido").eq("seguidor", eu);
+  const sigo = new Set((seg.data || []).map(x => x.seguido));
   const contagem = {};
   $("lista").replaceChildren(...data.map(p => {
     const nome = p.perfis.nome_usuario;
@@ -83,7 +85,21 @@ carregar = async function () {
     const foto = avatar(nome);
     foto.style.cursor = quem.style.cursor = "pointer";
     foto.onclick = quem.onclick = () => irPerfil(nome);
-    topo.append(foto, quem, menuPost(p, eu));
+    topo.append(foto, quem);
+    if (p.perfis.id !== eu) {
+      const segue = sigo.has(p.perfis.id);
+      const b = criar("button", "", segue ? "Seguindo" : "Seguir");
+      b.style.cssText = "color:var(--azul);font-weight:600";
+      b.onclick = async () => {
+        const t = cliente.from("seguidores");
+        const r = segue ? await t.delete().eq("seguidor", eu).eq("seguido", p.perfis.id)
+          : await t.insert({ seguido: p.perfis.id });
+        if (r.error) return avisar(r.error.message);
+        carregar();
+      };
+      topo.append(b);
+    }
+    topo.append(menuPost(p, eu));
     post.append(topo);
     if (p.texto) post.append(comMencoes("p", p.texto));
     if (p.codigo) post.append(criar("pre", "", p.codigo));
@@ -137,6 +153,8 @@ document.querySelector(".dir .card:last-child strong").textContent = "Assuntos d
 document.querySelector("main > article p").textContent = "Bem-vindo ao Commita! Versão beta: pode haver erros.";
 
 document.querySelectorAll('[data-i="user"]').forEach(b => b.onclick = () => location.href = "perfil.html");
+document.querySelectorAll('[data-i="search"]').forEach(b => b.onclick = () => location.href = "explorar.html");
+document.querySelectorAll('[data-i="bell"]').forEach(b => b.onclick = () => location.href = "notificacoes.html");
 $("pessoas").onclick = e => {
   const n = e.target.closest("strong");
   if (n) irPerfil(n.textContent);
@@ -150,5 +168,3 @@ ajuda.onclick = async () => {
 };
 document.querySelector("main").prepend(ajuda);
 carregar();
-document.querySelectorAll('[data-i="search"]')
-  .forEach(b => b.onclick = () => location.href = "explorar.html");
