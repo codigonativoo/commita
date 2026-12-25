@@ -106,3 +106,18 @@ ajuda.onclick = async () => {
   avisar(error ? error.message : "Obrigado pela sugestão!");
 };
 document.querySelector("main").prepend(ajuda);
+const menuAntigo = menuPost;
+menuPost = function (id, eu) {
+  const caixa = criar("div", "");
+  const b = criar("button", "", "🚫 Bloquear autor");
+  b.onclick = async () => {
+    const { data } = await cliente.from("posts").select("autor_id").eq("id", id).single();
+    if (!data || data.autor_id === eu) return avisar("Esse post é seu.");
+    if (!confirm("Bloquear essa pessoa?")) return;
+    const { error } = await cliente.from("bloqueios").insert({ alvo: data.autor_id });
+    if (error) return avisar(error.message);
+    carregar();
+  };
+  caixa.append(menuAntigo(id, eu), b);
+  return caixa;
+};
