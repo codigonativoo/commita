@@ -1,104 +1,147 @@
+Object.assign(icones, {
+  dots: "M5 12h.01M12 12h.01M19 12h.01",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  flag: "M5 21V4h13l-3 5 3 5H5",
+  ban: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM6 6l12 12"
+});
 const abertos = new Set();
+const irPerfil = nome => location.href = "perfil.html?u=" + encodeURIComponent(nome);
+
+function botao(icone, rotulo, acao, classe = "") {
+  const b = criar("button", classe, rotulo);
+  b.insertAdjacentHTML("afterbegin", svg(icone));
+  b.onclick = acao;
+  return b;
+}
+// transforma @nome em link para o perfil
+function comMencoes(tag, texto) {
+  const el = criar(tag, "");
+  texto.split(/(@[\w.+-]*\w)/).forEach((parte, i) => {
+    if (i % 2 === 0) return el.append(parte);
+    const a = criar("a", "", parte);
+    a.href = "perfil.html?u=" + encodeURIComponent(parte.slice(1));
+    el.append(a);
+  });
+  return el;
+}
+
+function menuPost(p, eu) {
+  const area = criar("div", "");
+  area.style.position = "relative";
+  const menu = criar("div", "card");
+  menu.style.cssText = "position:absolute;right:0;top:32px;z-index:5;width:200px;padding:6px";
+  menu.hidden = true;
+  const item = (icone, rotulo, acao) => {
+    const b = botao(icone, rotulo, () => { menu.hidden = true; acao(); }, "item");
+    b.style.padding = "10px";
+    menu.append(b);
+  };
+  item("share", "Enviar", () => avisar("Envio de posts chega com as mensagens."));
+  if (p.perfis.id === eu) {
+    item("trash", "Apagar", async () => {
+      if (!confirm("Apagar este post?")) return;
+      const { error } = await cliente.from("posts").delete().eq("id", p.id);
+      if (error) return avisar(error.message);
+      carregar();
+    });
+  } else {
+    item("flag", "Denunciar", async () => {
+      const motivo = prompt("Por que você quer denunciar?");
+      if (!motivo) return;
+      const { error } = await cliente.from("denuncias").insert({ post_id: p.id, motivo });
+      avisar(error ? error.message : "Denúncia enviada.");
+    });
+    item("ban", "Bloquear autor", async () => {
+      if (!confirm("Bloquear essa pessoa?")) return;
+      const { error } = await cliente.from("bloqueios").insert({ alvo: p.perfis.id });
+      if (error) return avisar(error.message);
+      carregar();
+    });
+  }
+  const abrir = botao("dots", "", () => menu.hidden = !menu.hidden);
+  abrir.ariaLabel = "Opções do post";
+  area.append(abrir, menu);
+  return area;
+}
 
 carregar = async function () {
   const { data: s } = await cliente.auth.getSession();
   if (!s.session) return;
   const eu = s.session.user.id;
   const { data, error } = await cliente.from("posts")
-    .select("id, texto, codigo, criado_em, perfis!posts_autor_id_fkey(nome_usuario), curtidas(autor_id), comentarios(id, texto, perfis!comentarios_autor_id_fkey(nome_usuario))")
+    .select("id, texto, codigo, criado_em, perfis!posts_autor_id_fkey(id, nome_usuario), curtidas(autor_id), comentarios(id, texto, perfis!comentarios_autor_id_fkey(nome_usuario))")
     .order("criado_em", { ascending: false })
     .order("id", { referencedTable: "comentarios" })
     .limit(50);
   if (error) return avisar(error.message);
-
   const contagem = {};
   $("lista").replaceChildren(...data.map(p => {
     const nome = p.perfis.nome_usuario;
     (p.texto || "").match(/#[\p{L}\d_]+/gu)?.forEach(t => contagem[t] = (contagem[t] || 0) + 1);
     const post = criar("article", "card post"), topo = criar("div", "linha"), quem = criar("div", "quem");
     quem.append(criar("strong", "", nome), criar("small", "", tempo(p.criado_em) + " · Público"));
-    topo.append(avatar(nome), quem);
+    const foto = avatar(nome);
+    foto.style.cursor = quem.style.cursor = "pointer";
+    foto.onclick = quem.onclick = () => irPerfil(nome);
+    topo.append(foto, quem, menuPost(p, eu));
     post.append(topo);
-    if (p.texto) post.append(criar("p", "", p.texto));
+    if (p.texto) post.append(comMencoes("p", p.texto));
     if (p.codigo) post.append(criar("pre", "", p.codigo));
 
-    // curtir e comentar
     const curti = p.curtidas.some(c => c.autor_id === eu);
-    const acoes = criar("div", "acoes");
-    const coracao = criar("button", ""), balao = criar("button", "");
-    coracao.innerHTML = svg("heart") + p.curtidas.length;
-    if (curti) {
-      coracao.style.color = "#f0284a";
-      coracao.firstChild.style.fill = "#f0284a";
-    }
-    coracao.onclick = async () => {
-      coracao.disabled = true;
+    const coracao = botao("heart", p.curtidas.length, async () => {
+      const t = cliente.from("curtidas");
       const { error } = curti
-        ? await cliente.from("curtidas").delete().eq("post_id", p.id).eq("autor_id", eu)
-        : await cliente.from("curtidas").insert({ post_id: p.id, autor_id: eu });
+        ? await t.delete().eq("post_id", p.id).eq("autor_id", eu)
+        : await t.insert({ post_id: p.id, autor_id: eu });
       if (error) avisar(error.message);
       carregar();
-    };
-    balao.innerHTML = svg("chat") + p.comentarios.length;
-    acoes.append(coracao, balao);
-    post.append(acoes);
-
+    });
+    if (curti) coracao.style.color = coracao.firstChild.style.fill = "#f0284a";
     const caixa = criar("div", "");
     caixa.hidden = !abertos.has(p.id);
-    p.comentarios.forEach(c =>
-      caixa.append(criar("p", "", c.perfis.nome_usuario + ": " + c.texto)));
-    const campo = criar("textarea", ""), enviar = criar("button", "azul", "Comentar");
+    const balao = botao("chat", p.comentarios.length, () => {
+      caixa.hidden = !caixa.hidden;
+      caixa.hidden ? abertos.delete(p.id) : abertos.add(p.id);
+    });
+    const acoes = criar("div", "acoes");
+    acoes.append(coracao, balao, botao("share", "", () => avisar("Envio de posts chega com as mensagens.")));
+    post.append(acoes);
+    p.comentarios.forEach(c => caixa.append(comMencoes("p", "@" + c.perfis.nome_usuario + " " + c.texto)));
+    const campo = criar("textarea", "");
     campo.rows = 1;
     campo.placeholder = "Escreva um comentário";
     campo.style.margin = "10px 0 8px";
+    const enviar = criar("button", "azul", "Comentar");
     enviar.onclick = async () => {
       const texto = campo.value.trim();
       if (!texto) return;
-      enviar.disabled = true;
-      const { error } = await cliente.from("comentarios")
-        .insert({ post_id: p.id, autor_id: eu, texto });
-      enviar.disabled = false;
+      const { error } = await cliente.from("comentarios").insert({ post_id: p.id, autor_id: eu, texto });
       if (error) return avisar(error.message);
       carregar();
     };
     caixa.append(campo, enviar);
-    balao.onclick = () => {
-      caixa.hidden = !caixa.hidden;
-      caixa.hidden ? abertos.delete(p.id) : abertos.add(p.id);
-    };
     post.append(caixa);
-    post.append(menuPost(p.id, eu));
     return post;
   }));
-
   const top = Object.entries(contagem).sort((a, b) => b[1] - a[1]).slice(0, 5);
   $("assuntos").replaceChildren(...(top.length
     ? top.map(([t, n]) => criar("p", "", `${t} (${n})`))
     : [criar("p", "sub", "Use #hashtags nos posts.")]));
 };
 
-carregar();
-document.querySelectorAll('[data-i="user"]')
-  .forEach(b => b.onclick = () => location.href = "perfil.html");
-function menuPost(id, eu) {
-  const b = criar("button", "", "⋯ Apagar / Denunciar");
-  b.onclick = async () => {
-    const { data } = await cliente.from("posts").select("autor_id").eq("id", id).single();
-    if (data?.autor_id === eu) {
-      if (!confirm("Apagar este post?")) return;
-      const { error } = await cliente.from("posts").delete().eq("id", id);
-      if (error) return avisar(error.message);
-      return carregar();
-    }
-    const motivo = prompt("Por que você quer denunciar?");
-    if (!motivo) return;
-    const { error } = await cliente.from("denuncias").insert({ post_id: id, motivo });
-    avisar(error ? error.message : "Denúncia enviada.");
-  };
-  return b;
-}
+// tira os emojis da página
+document.querySelectorAll(".chips button").forEach((b, i) => b.textContent = ["Foto", "Enquete", "Código"][i]);
+document.querySelector(".esq .card div")?.remove();
+document.querySelector(".dir .card:last-child strong").textContent = "Assuntos do momento";
+document.querySelector("main > article p").textContent = "Bem-vindo ao Commita! Versão beta: pode haver erros.";
 
-const ajuda = criar("button", "azul", "💡 Ajude-nos a melhorar o Commita");
+document.querySelectorAll('[data-i="user"]').forEach(b => b.onclick = () => location.href = "perfil.html");
+$("pessoas").onclick = e => {
+  const n = e.target.closest("strong");
+  if (n) irPerfil(n.textContent);
+};
+const ajuda = criar("button", "azul", "Ajude-nos a melhorar o Commita");
 ajuda.onclick = async () => {
   const texto = prompt("O que podemos melhorar?");
   if (!texto) return;
@@ -106,18 +149,4 @@ ajuda.onclick = async () => {
   avisar(error ? error.message : "Obrigado pela sugestão!");
 };
 document.querySelector("main").prepend(ajuda);
-const menuAntigo = menuPost;
-menuPost = function (id, eu) {
-  const caixa = criar("div", "");
-  const b = criar("button", "", "🚫 Bloquear autor");
-  b.onclick = async () => {
-    const { data } = await cliente.from("posts").select("autor_id").eq("id", id).single();
-    if (!data || data.autor_id === eu) return avisar("Esse post é seu.");
-    if (!confirm("Bloquear essa pessoa?")) return;
-    const { error } = await cliente.from("bloqueios").insert({ alvo: data.autor_id });
-    if (error) return avisar(error.message);
-    carregar();
-  };
-  caixa.append(menuAntigo(id, eu), b);
-  return caixa;
-};
+carregar();
