@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notificações - Commita</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+body{background:#f4f5fd;color:#0f1a3c;font:15px/1.45 system-ui,sans-serif;max-width:600px;margin:auto;padding:16px}
+a{color:#146ef5;text-decoration:none;font-weight:600;margin-right:14px}
+.n{background:#fff;border:1px solid #e3e6f6;border-radius:14px;padding:14px;margin-bottom:8px}
+.nova{border-left:4px solid #146ef5}
+small{display:block;color:#66709a}
+</style>
+</head>
+<body>
+<a href="feed.html">Início</a><a href="explorar.html">Explorar</a><a href="perfil.html">Perfil</a>
+<h1>Notificações</h1>
+<div id="lista">Carregando...</div>
+<script>
+const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const lista = document.getElementById("lista");
+const frases = { curtiu: "curtiu sua publicação", comentou: "comentou na sua publicação",
+  marcou: "marcou você", seguiu: "começou a seguir você" };
+(async () => {
+  const { data: s } = await cliente.auth.getSession();
+  if (!s.session) return location.href = "cadastro.html";
+  const { data, error } = await cliente.from("notificacoes")
+    .select("tipo, lida, criado_em, perfis!notificacoes_de_fkey(nome_usuario), posts(texto)")
+    .order("criado_em", { ascending: false }).limit(50);
+  if (error) return lista.textContent = error.message;
+  lista.replaceChildren(...data.map(n => {
+    const d = document.createElement("div"), a = document.createElement("a"), q = document.createElement("small");
+    d.className = n.lida ? "n" : "n nova";
+    a.textContent = "@" + n.perfis.nome_usuario;
+    a.href = "perfil.html?u=" + encodeURIComponent(n.perfis.nome_usuario);
+    q.textContent = (n.posts?.texto ? n.posts.texto.slice(0, 80) + " · " : "") +
+      new Date(n.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    d.append(a, frases[n.tipo], q);
+    return d;
+  }));
+  if (!data.length) lista.textContent = "Nenhuma notificação ainda.";
+  await cliente.from("notificacoes").update({ lida: true }).eq("lida", false);
+})();
+</script>
+</body>
+</html>
