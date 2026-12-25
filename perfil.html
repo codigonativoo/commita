@@ -46,7 +46,7 @@ body{padding:0 0 30px 220px}
     <p id="bio"></p>
     <div class="linha" id="links"></div>
     <div class="linha"><span><strong id="total">0</strong> Publicações</span><span><strong id="curtidas">0</strong> Curtidas recebidas</span></div>
-    <div class="linha"><button id="editar">✏️ Editar Perfil</button><button id="copiar">Compartilhar</button></div>
+    <div class="linha"><button id="editar">Editar Perfil</button><button id="copiar">Compartilhar</button></div>
   </section>
   <form class="card" id="form" hidden>
     <label>Nome<input name="nome" maxlength="50"></label>
@@ -66,7 +66,7 @@ const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 const redes = { github: "GitHub", linkedin: "LinkedIn", instagram: "Instagram" };
 const campos = "texto, codigo, criado_em, perfis!posts_autor_id_fkey(nome_usuario)";
-let eu, perfil;
+let eu, meu, perfil;
 
 function criar(tag, texto, classe = "") {
   const el = document.createElement(tag);
@@ -154,11 +154,17 @@ $("sair").onclick = async e => {
 (async () => {
   const { data } = await cliente.auth.getSession();
   if (!data.session) return location.href = "cadastro.html";
-  eu = data.session.user.id;
+  eu = meu = data.session.user.id;
+  const u = new URLSearchParams(location.search).get("u");
+  if (u) {
+    const r = await cliente.from("perfis").select("id").eq("nome_usuario", u).maybeSingle();
+    if (!r.data) return avisar("Perfil não encontrado.");
+    eu = r.data.id;
+  }
+  $("editar").hidden = eu !== meu;
   await carregarPerfil();
   aba(false);
 })();
 </script>
-<script src="moderacao.js"></script>
 </body>
 </html>
